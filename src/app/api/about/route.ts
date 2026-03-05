@@ -1,10 +1,13 @@
+
 import { NextResponse } from 'next/server';
+import pool from '@/lib/db';
 
 export async function GET() {
-  const abouts = [
-    { title: "Visi Kami", content: "Menjadi penyedia kebutuhan dekorasi rumah paling estetik di Indonesia dengan harga terjangkau." },
-    { title: "Kualitas Terbaik", content: "Setiap produk kami kurasi dengan teliti untuk memastikan kualitas dan estetika yang maksimal." },
-    { title: "Layanan Pelanggan", content: "Tim kami siap membantu Anda 24/7 untuk mewujudkan rumah impian Anda." }
-  ];
-  return NextResponse.json({ success: true, abouts });
+  try {
+    const [rows] = await pool.query('SELECT * FROM abouts');
+    return NextResponse.json({ success: true, abouts: rows });
+  } catch (error) {
+    console.error('Database Error:', error);
+    return NextResponse.json({ success: false, error: 'Failed to fetch about info' }, { status: 500 });
+  }
 }

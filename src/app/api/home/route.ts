@@ -1,9 +1,13 @@
+
 import { NextResponse } from 'next/server';
+import pool from '@/lib/db';
 
 export async function GET() {
-  const carousels = [
-    { id: 1, title: "Koleksi Musim Semi", caption: "Dapatkan potongan hingga 50% untuk dekorasi musim semi.", imageUrl: "https://picsum.photos/seed/101/1200/400", link: "#products" },
-    { id: 2, title: "Minimalist Living", caption: "Ubah ruang tamu Anda menjadi lebih tenang dan estetik.", imageUrl: "https://picsum.photos/seed/102/1200/400", link: "#about" }
-  ];
-  return NextResponse.json({ success: true, carousels });
+  try {
+    const [rows] = await pool.query('SELECT * FROM carousels');
+    return NextResponse.json({ success: true, carousels: rows });
+  } catch (error) {
+    console.error('Database Error:', error);
+    return NextResponse.json({ success: false, error: 'Failed to fetch carousels' }, { status: 500 });
+  }
 }
