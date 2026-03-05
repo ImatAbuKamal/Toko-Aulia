@@ -1,3 +1,40 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "hero1",
+      "description": "Minimalist living room with aesthetic decor",
+      "imageUrl": "https://picsum.photos/seed/101/1200/400",
+      "imageHint": "minimalist interior"
+    },
+    {
+      "id": "hero2",
+      "description": "Modern workspace setup",
+      "imageUrl": "https://picsum.photos/seed/102/1200/400",
+      "imageHint": "modern desk"
+    },
+    {
+      "id": "prod1",
+      "description": "Ceramic aesthetic vase",
+      "imageUrl": "https://picsum.photos/seed/201/600/600",
+      "imageHint": "ceramic vase"
+    },
+    {
+      "id": "prod2",
+      "description": "Modern desk lamp",
+      "imageUrl": "https://picsum.photos/seed/202/600/600",
+      "imageHint": "desk lamp"
+    },
+    {
+      "id": "prod3",
+      "description": "Aesthetic coffee mug",
+      "imageUrl": "https://picsum.photos/seed/203/600/600",
+      "imageHint": "coffee mug"
+    },
+    {
+      "id": "prod4",
+      "description": "Soft knitted blanket",
+      "imageUrl": "https://picsum.photos/seed/204/600/600",
+      "imageHint": "knitted blanket"
+    }
+  ]
 }
