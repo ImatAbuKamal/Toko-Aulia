@@ -1,8 +1,15 @@
+
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
-import { generateAestheticDescription } from '@/ai/flows/generate-aesthetic-description-flow';
+
+declare global {
+  interface Window {
+    snap: any;
+    Swal: any;
+  }
+}
 
 export default function Home() {
   const [currentPage, setCurrentPage] = useState('home');
@@ -32,11 +39,11 @@ export default function Home() {
           fetch('/api/footer').then(r => r.json())
         ]);
 
-        if (prodRes.success) setProducts(prodRes.products);
-        if (caroRes.success) setCarousels(caroRes.carousels);
-        if (abRes.success) setAbouts(abRes.abouts);
-        if (conRes.success) setContacts(conRes.contacts);
-        if (footRes.success) setFooterData(footRes.footer);
+        if (prodRes.success) setProducts(prodRes.products || []);
+        if (caroRes.success) setCarousels(caroRes.carousels || []);
+        if (abRes.success) setAbouts(abRes.abouts || []);
+        if (conRes.success) setContacts(conRes.contacts || []);
+        if (footRes.success) setFooterData(footRes.footer || {});
       } catch (error) {
         console.error("Error loading data", error);
       }
@@ -75,17 +82,36 @@ export default function Home() {
 
   const addToCart = (product: any) => {
     const existing = cart.find(item => item.id === product.id);
+    const currentQty = existing ? existing.quantity : 0;
+
+    if (currentQty + 1 > product.stock) {
+      window.Swal?.fire({
+        icon: "error",
+        title: "Stok tidak mencukupi",
+        text: `Stok tersedia hanya ${product.stock} item.`,
+        toast: true,
+        position: "top-end",
+        showConfirmButton: false,
+        timer: 3000
+      });
+      return;
+    }
+
     if (existing) {
-      if (existing.quantity >= product.stock) {
-        alert("Stok tidak mencukupi");
-        return;
-      }
       setCart(cart.map(item => item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item));
     } else {
       setCart([...cart, { ...product, quantity: 1 }]);
     }
-    // Simple notification replacement for Swal
-    console.log(`${product.name} added to cart`);
+
+    window.Swal?.fire({
+      icon: "success",
+      title: `${product.name} ditambahkan`,
+      toast: true,
+      position: "top-end",
+      showConfirmButton: false,
+      timer: 3000,
+      timerProgressBar: true
+    });
   };
 
   const removeFromCart = (id: number) => {
@@ -97,7 +123,18 @@ export default function Home() {
       if (item.id === id) {
         const newQty = item.quantity + delta;
         const prod = products.find(p => p.id === id);
-        if (newQty > (prod?.stock || item.stock)) return item;
+        if (newQty > (prod?.stock || item.stock)) {
+           window.Swal?.fire({
+            icon: "error",
+            title: "Stok tidak mencukupi",
+            text: `Stok tersedia hanya ${prod?.stock || item.stock} item.`,
+            toast: true,
+            position: "top-end",
+            showConfirmButton: false,
+            timer: 3000
+          });
+          return item;
+        }
         if (newQty < 1) return item;
         return { ...item, quantity: newQty };
       }
@@ -109,7 +146,12 @@ export default function Home() {
 
   const handleCheckout = async () => {
     if (!checkoutForm.name || !checkoutForm.email || !checkoutForm.phone) {
-      alert("Mohon isi semua data checkout");
+      window.Swal?.fire({
+        icon: "warning",
+        title: "Data belum lengkap",
+        text: "Mohon isi semua data checkout.",
+        confirmButtonColor: "#3b82f6"
+      });
       return;
     }
 
@@ -126,8 +168,8 @@ export default function Home() {
       });
       const data = await res.json();
 
-      if (data.success && (window as any).snap) {
-        (window as any).snap.pay(data.snapToken, {
+      if (data.success && window.snap) {
+        window.snap.pay(data.snapToken, {
           onSuccess: async (result: any) => {
             await fetch('/api/confirm', {
               method: 'POST',
@@ -136,10 +178,27 @@ export default function Home() {
             });
             setCart([]);
             setIsCartOpen(false);
-            alert("Pembayaran Berhasil!");
+            window.Swal?.fire({
+              icon: "success",
+              title: "Pembayaran Berhasil!",
+              text: "Terima kasih telah berbelanja.",
+              confirmButtonColor: "#10b981"
+            });
           },
-          onPending: () => alert("Pembayaran Tertunda"),
-          onError: () => alert("Pembayaran Gagal"),
+          onPending: () => {
+            window.Swal?.fire({
+              icon: "info",
+              title: "Pembayaran Tertunda",
+              text: "Silakan selesaikan pembayaran Anda."
+            });
+          },
+          onError: () => {
+            window.Swal?.fire({
+              icon: "error",
+              title: "Pembayaran Gagal",
+              text: "Terjadi kesalahan saat memproses pembayaran."
+            });
+          },
           onClose: () => setIsCheckingOut(false)
         });
       }
@@ -149,17 +208,7 @@ export default function Home() {
     }
   };
 
-  const handleAiDescription = async (product: any) => {
-    try {
-      const result = await generateAestheticDescription({
-        productName: product.name,
-        productDescription: product.description || product.name
-      });
-      alert(`Aesthetic Description:\n${result.aestheticDescription}\n\nMood Boards:\n${result.moodBoardSuggestions.join(', ')}`);
-    } catch (err) {
-      console.error(err);
-    }
-  };
+  const storeName = footerData.storeName || 'estetik.store';
 
   return (
     <>
@@ -168,12 +217,12 @@ export default function Home() {
           <div className="hamburger" onClick={() => setIsSidebarOpen(true)}>
             <i className="fas fa-bars"></i>
           </div>
-          <div className="logo">{footerData.storeName || 'EstetikKart'}</div>
+          <div className="logo">{storeName}</div>
           <nav className="desktop-nav">
-            <a href="#" className={currentPage === 'home' ? 'active' : ''} onClick={() => setCurrentPage('home')}>Home</a>
-            <a href="#" className={currentPage === 'products' ? 'active' : ''} onClick={() => setCurrentPage('products')}>Products</a>
-            <a href="#" className={currentPage === 'about' ? 'active' : ''} onClick={() => setCurrentPage('about')}>About</a>
-            <a href="#" className={currentPage === 'contact' ? 'active' : ''} onClick={() => setCurrentPage('contact')}>Contact</a>
+            <a className={currentPage === 'home' ? 'active' : ''} onClick={() => setCurrentPage('home')}>Home</a>
+            <a className={currentPage === 'products' ? 'active' : ''} onClick={() => setCurrentPage('products')}>Products</a>
+            <a className={currentPage === 'about' ? 'active' : ''} onClick={() => setCurrentPage('about')}>About</a>
+            <a className={currentPage === 'contact' ? 'active' : ''} onClick={() => setCurrentPage('contact')}>Contact</a>
           </nav>
         </div>
         <div className="cart-icon" onClick={() => setIsCartOpen(true)}>
@@ -182,17 +231,17 @@ export default function Home() {
         </div>
       </header>
 
-      {/* Sidebar Mobile */}
+      {/* Mobile Sidebar */}
       <aside className={`sidebar ${isSidebarOpen ? 'open' : ''}`}>
         <div className="sidebar-header">
-          <span className="logo">{footerData.storeName || 'EstetikKart'}</span>
+          <span className="logo">{storeName}</span>
           <i className="fas fa-times close-sidebar" onClick={() => setIsSidebarOpen(false)}></i>
         </div>
         <nav className="sidebar-nav">
-          <a href="#" className={currentPage === 'home' ? 'active' : ''} onClick={() => { setCurrentPage('home'); setIsSidebarOpen(false); }}>Home</a>
-          <a href="#" className={currentPage === 'products' ? 'active' : ''} onClick={() => { setCurrentPage('products'); setIsSidebarOpen(false); }}>Products</a>
-          <a href="#" className={currentPage === 'about' ? 'active' : ''} onClick={() => { setCurrentPage('about'); setIsSidebarOpen(false); }}>About</a>
-          <a href="#" className={currentPage === 'contact' ? 'active' : ''} onClick={() => { setCurrentPage('contact'); setIsSidebarOpen(false); }}>Contact</a>
+          <a className={currentPage === 'home' ? 'active' : ''} onClick={() => { setCurrentPage('home'); setIsSidebarOpen(false); }}>Home</a>
+          <a className={currentPage === 'products' ? 'active' : ''} onClick={() => { setCurrentPage('products'); setIsSidebarOpen(false); }}>Products</a>
+          <a className={currentPage === 'about' ? 'active' : ''} onClick={() => { setCurrentPage('about'); setIsSidebarOpen(false); }}>About</a>
+          <a className={currentPage === 'contact' ? 'active' : ''} onClick={() => { setCurrentPage('contact'); setIsSidebarOpen(false); }}>Contact</a>
         </nav>
       </aside>
 
@@ -265,12 +314,12 @@ export default function Home() {
             <section className="carousel-section">
               <div className="carousel-container" ref={carouselRef}>
                 {carousels.length === 0 ? (
-                  <div className="skeleton-carousel skeleton" style={{ width: '100%', height: '100%' }}></div>
+                  <div className="skeleton" style={{ width: '100%', height: '100%' }}></div>
                 ) : (
                   carousels.map((c, idx) => (
                     <div key={c.id} className="carousel-item">
                       <Image 
-                        src={c.imageUrl} 
+                        src={c.imageUrl || 'https://picsum.photos/seed/101/1200/400'} 
                         alt={c.title} 
                         width={1200} 
                         height={400} 
@@ -278,9 +327,9 @@ export default function Home() {
                         data-ai-hint="aesthetic interior"
                       />
                       <div className="carousel-caption">
-                        <h3>{c.title}</h3>
-                        <p>{c.caption}</p>
-                        <a href="#" onClick={() => setCurrentPage('products')}>Lihat Selengkapnya →</a>
+                        <h3>{c.title || 'Promo Spesial'}</h3>
+                        <p>{c.caption || ''}</p>
+                        {c.link && <a href={c.link} target="_blank" rel="noopener noreferrer">Lihat Selengkapnya →</a>}
                       </div>
                     </div>
                   ))
@@ -296,9 +345,13 @@ export default function Home() {
             <section>
               <h1 className="section-title">Produk Terpopuler</h1>
               <div className="product-grid">
-                {products.slice(0, 4).map(product => (
-                  <ProductCard key={product.id} product={product} onAddToCart={() => addToCart(product)} onAiInfo={() => handleAiDescription(product)} />
-                ))}
+                {products.length === 0 ? (
+                  Array(4).fill(0).map((_, i) => <div key={i} className="skeleton" style={{ height: '350px' }}></div>)
+                ) : (
+                  products.slice(0, 4).map(product => (
+                    <ProductCard key={product.id} product={product} onAddToCart={() => addToCart(product)} />
+                  ))
+                )}
               </div>
               <div style={{ textAlign: 'center', marginTop: '2rem' }}>
                 <button className="btn-add" style={{ width: 'auto', padding: '0.8rem 2rem' }} onClick={() => setCurrentPage('products')}>Lihat Semua Produk</button>
@@ -315,7 +368,7 @@ export default function Home() {
                 Array(6).fill(0).map((_, i) => <div key={i} className="skeleton" style={{ height: '350px' }}></div>)
               ) : (
                 products.map(product => (
-                  <ProductCard key={product.id} product={product} onAddToCart={() => addToCart(product)} onAiInfo={() => handleAiDescription(product)} />
+                  <ProductCard key={product.id} product={product} onAddToCart={() => addToCart(product)} />
                 ))
               )}
             </div>
@@ -331,8 +384,8 @@ export default function Home() {
               ) : (
                 abouts.map((a, i) => (
                   <div key={i} className="about-item">
-                    <h4>{a.title}</h4>
-                    <p>{a.content}</p>
+                    <h4>{a.title || 'Informasi'}</h4>
+                    <p>{a.content || ''}</p>
                   </div>
                 ))
               )}
@@ -369,25 +422,26 @@ export default function Home() {
 
       <footer>
         <div className="footer-content">
-          <div className="store-name">{footerData.storeName || 'EstetikKart'}</div>
+          <div className="store-name">{storeName}</div>
           <div className="social-links">
             {footerData.facebook && <a href={footerData.facebook} target="_blank" rel="noopener noreferrer"><i className="fab fa-facebook"></i></a>}
             {footerData.instagram && <a href={footerData.instagram} target="_blank" rel="noopener noreferrer"><i className="fab fa-instagram"></i></a>}
             {footerData.youtube && <a href={footerData.youtube} target="_blank" rel="noopener noreferrer"><i className="fab fa-youtube"></i></a>}
             {footerData.tiktok && <a href={footerData.tiktok} target="_blank" rel="noopener noreferrer"><i className="fab fa-tiktok"></i></a>}
           </div>
-          <div className="copyright">© {new Date().getFullYear()} {footerData.storeName || 'EstetikKart'}. All rights reserved.</div>
+          <div className="copyright">© {new Date().getFullYear()} {storeName}. All rights reserved.</div>
         </div>
       </footer>
     </>
   );
 }
 
-function ProductCard({ product, onAddToCart, onAiInfo }: { product: any, onAddToCart: () => void, onAiInfo: () => void }) {
+function ProductCard({ product, onAddToCart }: { product: any, onAddToCart: () => void }) {
+  const stock = product.stock || 0;
   return (
     <div className="product-card">
       <Image 
-        src={product.imageUrl} 
+        src={product.imageUrl || 'https://picsum.photos/seed/201/600/600'} 
         alt={product.name} 
         width={600} 
         height={600} 
@@ -396,13 +450,10 @@ function ProductCard({ product, onAddToCart, onAiInfo }: { product: any, onAddTo
       />
       <div className="product-info">
         <div className="product-title">{product.name}</div>
-        <div className="product-price">Rp {product.price.toLocaleString('id-ID')}</div>
-        <div className="product-stock">{product.stock > 0 ? `Stok: ${product.stock}` : 'Stok habis'}</div>
-        <button className="btn-add" onClick={onAddToCart} disabled={product.stock <= 0}>
-          <i className="fas fa-shopping-bag"></i> {product.stock > 0 ? 'Tambah' : 'Habis'}
-        </button>
-        <button className="btn-ai" onClick={onAiInfo}>
-          <i className="fas fa-magic"></i> AI Aesthetic Info
+        <div className="product-price">Rp {Number(product.price).toLocaleString('id-ID')}</div>
+        <div className="product-stock">{stock > 0 ? `Stok: ${stock}` : 'Stok habis'}</div>
+        <button className="btn-add" onClick={onAddToCart} disabled={stock <= 0}>
+          <i className="fas fa-shopping-bag"></i> {stock > 0 ? 'Tambah' : 'Habis'}
         </button>
       </div>
     </div>
